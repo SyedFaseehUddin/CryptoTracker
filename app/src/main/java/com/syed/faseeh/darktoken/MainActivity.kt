@@ -154,18 +154,26 @@ class MainActivity : AppCompatActivity(), ILoadMore {
     /**
      * Initialize Swagger API documentation
      * Generates and saves API documentation for the CoinMarketCap endpoints used by this app
+     * Creates both JSON and YAML formats for comprehensive documentation
      */
     private fun initializeSwaggerDocumentation() {
         try {
             // Generate OpenAPI documentation
             val openAPI = SwaggerDocumentationGenerator.generateDocumentation(this)
             
-            // Save documentation to file
-            val saved = SwaggerDocumentationGenerator.saveDocumentationToFile(this, openAPI)
+            // Save documentation to both JSON and YAML formats
+            val (jsonSaved, yamlSaved) = SwaggerDocumentationGenerator.saveDocumentationToBothFormats(this, openAPI)
             
-            if (saved) {
+            if (jsonSaved || yamlSaved) {
                 Log.i("SwaggerInit", "API documentation generated successfully")
-                Log.i("SwaggerInit", "Documentation path: ${SwaggerDocumentationGenerator.getDocumentationFilePath(this)}")
+                
+                val (jsonPath, yamlPath) = SwaggerDocumentationGenerator.getBothDocumentationFilePaths(this)
+                if (jsonSaved) {
+                    Log.i("SwaggerInit", "JSON documentation: $jsonPath")
+                }
+                if (yamlSaved) {
+                    Log.i("SwaggerInit", "YAML documentation: $yamlPath")
+                }
             }
             
             // Log API endpoints for debugging

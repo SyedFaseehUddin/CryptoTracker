@@ -1,0 +1,377 @@
+openapi: 3.0.3
+info:
+  title: CryptoTracker API Documentation
+  description: |
+    API documentation for cryptocurrency data used in CryptoTracker Android app.
+    This app consumes CoinMarketCap API v1 endpoints for real-time cryptocurrency data.
+    
+    ## Features
+    - Real-time cryptocurrency prices and market data
+    - Currency conversion (primarily to Indian Rupees)
+    - Pagination support for loading large datasets
+    - Percentage change tracking (1h, 24h, 7d)
+    
+    ## Rate Limiting
+    The CoinMarketCap API has rate limits. Please refer to their documentation for current limits.
+    
+    ## Data Sources
+    All cryptocurrency data is sourced from CoinMarketCap's public API v1.
+  version: 1.0.0
+  contact:
+    name: CryptoTracker Support
+    email: support@cryptotracker.com
+  license:
+    name: MIT License
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://api.coinmarketcap.com/v1
+    description: CoinMarketCap API v1 (Production)
+
+paths:
+  /ticker/:
+    get:
+      tags:
+        - Cryptocurrency Data
+      summary: Get cryptocurrency listings
+      description: |
+        Retrieve a list of cryptocurrencies with their current market data including 
+        prices, market cap, and percentage changes. Results are sorted by market cap rank.
+        
+        This endpoint supports pagination and currency conversion.
+      operationId: getCryptocurrencyListings
+      parameters:
+        - name: convert
+          in: query
+          description: |
+            Currency to convert prices to. The app primarily uses INR (Indian Rupees).
+            Other supported currencies include USD, EUR, BTC, etc.
+          required: false
+          schema:
+            type: string
+            default: "INR"
+            example: "INR"
+            enum: ["USD", "EUR", "BTC", "ETH", "INR", "JPY", "KRW", "CNY"]
+        - name: limit
+          in: query
+          description: |
+            Number of results to return. Maximum value is 100.
+            The app typically loads 10 cryptocurrencies at a time.
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+            example: 10
+        - name: start
+          in: query
+          description: |
+            Starting index for pagination (1-based). Used for infinite scroll loading.
+            When loading the next batch, this should be set to the current number of loaded items + 1.
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+            example: 11
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CoinModel'
+              examples:
+                top_cryptocurrencies:
+                  summary: Top 3 cryptocurrencies
+                  value:
+                    - id: "bitcoin"
+                      name: "Bitcoin"
+                      symbol: "BTC"
+                      price_usd: "45000.50"
+                      percent_change_1h: "1.23"
+                      percent_change_24h: "-2.45"
+                      percent_change_7d: "5.67"
+                      price_inr: "3745000.75"
+                    - id: "ethereum"
+                      name: "Ethereum"
+                      symbol: "ETH"
+                      price_usd: "3200.25"
+                      percent_change_1h: "0.87"
+                      percent_change_24h: "3.21"
+                      percent_change_7d: "-1.45"
+                      price_inr: "266420.83"
+                    - id: "tether"
+                      name: "Tether"
+                      symbol: "USDT"
+                      price_usd: "1.00"
+                      percent_change_1h: "0.01"
+                      percent_change_24h: "-0.02"
+                      percent_change_7d: "0.05"
+                      price_inr: "83.25"
+        '400':
+          description: Bad request - Invalid parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_limit:
+                  summary: Invalid limit parameter
+                  value:
+                    error: "Invalid limit parameter. Must be between 1 and 100."
+                    status: 400
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                rate_limit:
+                  summary: Rate limit exceeded
+                  value:
+                    error: "Rate limit exceeded. Please try again later."
+                    status: 429
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                server_error:
+                  summary: Internal server error
+                  value:
+                    error: "Internal server error. Please try again later."
+                    status: 500
+
+  /ticker/{id}/:
+    get:
+      tags:
+        - Cryptocurrency Data
+      summary: Get specific cryptocurrency data
+      description: |
+        Retrieve market data for a specific cryptocurrency by its ID.
+        The ID is typically the lowercase name with hyphens (e.g., "bitcoin", "ethereum").
+      operationId: getCryptocurrencyById
+      parameters:
+        - name: id
+          in: path
+          description: |
+            Unique identifier for the cryptocurrency. 
+            Examples: "bitcoin", "ethereum", "litecoin"
+          required: true
+          schema:
+            type: string
+            example: "bitcoin"
+        - name: convert
+          in: query
+          description: Currency to convert prices to
+          required: false
+          schema:
+            type: string
+            default: "INR"
+            example: "INR"
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CoinModel'
+                minItems: 1
+                maxItems: 1
+              examples:
+                bitcoin_data:
+                  summary: Bitcoin data
+                  value:
+                    - id: "bitcoin"
+                      name: "Bitcoin"
+                      symbol: "BTC"
+                      price_usd: "45000.50"
+                      percent_change_1h: "1.23"
+                      percent_change_24h: "-2.45"
+                      percent_change_7d: "5.67"
+                      price_inr: "3745000.75"
+        '400':
+          description: Bad request - Invalid cryptocurrency ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Cryptocurrency not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                not_found:
+                  summary: Cryptocurrency not found
+                  value:
+                    error: "Cryptocurrency with ID 'invalid-coin' not found."
+                    status: 404
+
+components:
+  schemas:
+    CoinModel:
+      type: object
+      description: Cryptocurrency data model representing market information from CoinMarketCap API
+      required:
+        - id
+        - name
+        - symbol
+      properties:
+        id:
+          type: string
+          description: Unique identifier for the cryptocurrency
+          example: "bitcoin"
+          pattern: "^[a-z0-9-]+$"
+        name:
+          type: string
+          description: Full name of the cryptocurrency
+          example: "Bitcoin"
+          maxLength: 100
+        symbol:
+          type: string
+          description: Symbol/ticker of the cryptocurrency
+          example: "BTC"
+          pattern: "^[A-Z0-9]+$"
+          maxLength: 10
+        price_usd:
+          type: string
+          description: Current price in US Dollars
+          example: "45000.50"
+          pattern: "^[0-9]+\\.?[0-9]*$"
+          nullable: true
+        percent_change_1h:
+          type: string
+          description: Percentage change in the last hour (can be negative)
+          example: "1.23"
+          pattern: "^-?[0-9]+\\.?[0-9]*$"
+          nullable: true
+        percent_change_24h:
+          type: string
+          description: Percentage change in the last 24 hours (can be negative)
+          example: "-2.45"
+          pattern: "^-?[0-9]+\\.?[0-9]*$"
+          nullable: true
+        percent_change_7d:
+          type: string
+          description: Percentage change in the last 7 days (can be negative)
+          example: "5.67"
+          pattern: "^-?[0-9]+\\.?[0-9]*$"
+          nullable: true
+        price_inr:
+          type: string
+          description: Current price in Indian Rupees (when convert=INR is specified)
+          example: "3745000.75"
+          pattern: "^[0-9]+\\.?[0-9]*$"
+          nullable: true
+      example:
+        id: "bitcoin"
+        name: "Bitcoin"
+        symbol: "BTC"
+        price_usd: "45000.50"
+        percent_change_1h: "1.23"
+        percent_change_24h: "-2.45"
+        percent_change_7d: "5.67"
+        price_inr: "3745000.75"
+
+    ErrorResponse:
+      type: object
+      description: Standard error response format
+      required:
+        - error
+        - status
+      properties:
+        error:
+          type: string
+          description: Human-readable error message
+          example: "Invalid request parameters"
+        status:
+          type: integer
+          description: HTTP status code
+          example: 400
+          minimum: 400
+          maximum: 599
+        details:
+          type: string
+          description: Additional error details (optional)
+          example: "The 'limit' parameter must be between 1 and 100"
+      example:
+        error: "Invalid request parameters"
+        status: 400
+        details: "The 'limit' parameter must be between 1 and 100"
+
+    PaginationInfo:
+      type: object
+      description: Pagination metadata (not returned by API but used by app)
+      properties:
+        current_page:
+          type: integer
+          description: Current page number (1-based)
+          example: 1
+          minimum: 1
+        total_items:
+          type: integer
+          description: Total number of cryptocurrencies available
+          example: 1000
+        items_per_page:
+          type: integer
+          description: Number of items per page
+          example: 10
+          minimum: 1
+          maximum: 100
+        has_next_page:
+          type: boolean
+          description: Whether there are more pages available
+          example: true
+
+tags:
+  - name: Cryptocurrency Data
+    description: |
+      Operations for retrieving cryptocurrency market data.
+      
+      ## App Usage Patterns
+      
+      1. **Initial Load**: App calls `/ticker/?convert=INR&limit=10` to load the first 10 cryptocurrencies
+      2. **Pagination**: For infinite scroll, app calls `/ticker/?convert=INR&start=11&limit=10` to load the next batch
+      3. **Refresh**: App calls the initial endpoint again to refresh data
+      
+      ## Rate Limiting
+      
+      The CoinMarketCap API has rate limits. The app implements proper error handling for rate limit responses.
+      
+      ## Currency Conversion
+      
+      The app primarily uses INR (Indian Rupees) for price conversion, but the API supports multiple currencies.
+
+externalDocs:
+  description: CoinMarketCap API v1 Documentation
+  url: https://coinmarketcap.com/api/documentation/v1/
+
+# App-specific information
+x-app-info:
+  android-package: "com.syed.faseeh.darktoken"
+  min-sdk-version: 16
+  target-sdk-version: 27
+  kotlin-version: "1.4.32"
+  max-coins-loaded: 1000
+  default-batch-size: 10
+  
+x-api-usage:
+  initial-load: "GET /ticker/?convert=INR&limit=10"
+  pagination: "GET /ticker/?convert=INR&start={offset}&limit=10"
+  refresh: "GET /ticker/?convert=INR&limit=10"
+  
+x-error-handling:
+  rate-limiting: "App shows toast message and retries after delay"
+  network-errors: "App logs error and shows user-friendly message"
+  invalid-responses: "App uses Gson for JSON parsing with error handling"

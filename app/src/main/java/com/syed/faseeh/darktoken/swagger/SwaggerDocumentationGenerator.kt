@@ -5,6 +5,7 @@ import android.util.Log
 import com.syed.faseeh.darktoken.api.CoinMarketCapAPI
 import com.syed.faseeh.darktoken.config.SwaggerConfig
 import io.swagger.v3.core.util.Json
+import io.swagger.v3.core.util.Yaml
 import io.swagger.v3.jaxrs2.integration.JaxrsOpenApiContextBuilder
 import io.swagger.v3.oas.integration.OpenApiConfigurationException
 import io.swagger.v3.oas.integration.SwaggerConfiguration
@@ -59,19 +60,67 @@ class SwaggerDocumentationGenerator {
                     writer.write(jsonString)
                 }
                 
-                Log.i(TAG, "Swagger documentation saved to: ${file.absolutePath}")
+                Log.i(TAG, "Swagger JSON documentation saved to: ${file.absolutePath}")
                 true
             } catch (e: IOException) {
-                Log.e(TAG, "Error saving Swagger documentation", e)
+                Log.e(TAG, "Error saving Swagger JSON documentation", e)
                 false
             }
         }
 
         /**
-         * Get the file path where Swagger documentation is stored
+         * Save Swagger documentation to YAML file in app's internal storage
+         */
+        fun saveDocumentationToYamlFile(context: Context, openAPI: OpenAPI): Boolean {
+            return try {
+                val yamlString = Yaml.pretty(openAPI)
+                
+                // Save to internal storage
+                val file = File(context.filesDir, SWAGGER_YAML_FILENAME)
+                FileWriter(file).use { writer ->
+                    writer.write(yamlString)
+                }
+                
+                Log.i(TAG, "Swagger YAML documentation saved to: ${file.absolutePath}")
+                true
+            } catch (e: IOException) {
+                Log.e(TAG, "Error saving Swagger YAML documentation", e)
+                false
+            }
+        }
+
+        /**
+         * Save Swagger documentation in both JSON and YAML formats
+         */
+        fun saveDocumentationToBothFormats(context: Context, openAPI: OpenAPI): Pair<Boolean, Boolean> {
+            val jsonSaved = saveDocumentationToFile(context, openAPI)
+            val yamlSaved = saveDocumentationToYamlFile(context, openAPI)
+            
+            Log.i(TAG, "Documentation saved - JSON: $jsonSaved, YAML: $yamlSaved")
+            return Pair(jsonSaved, yamlSaved)
+        }
+
+        /**
+         * Get the file path where Swagger JSON documentation is stored
          */
         fun getDocumentationFilePath(context: Context): String {
             return File(context.filesDir, SWAGGER_JSON_FILENAME).absolutePath
+        }
+
+        /**
+         * Get the file path where Swagger YAML documentation is stored
+         */
+        fun getYamlDocumentationFilePath(context: Context): String {
+            return File(context.filesDir, SWAGGER_YAML_FILENAME).absolutePath
+        }
+
+        /**
+         * Get both JSON and YAML documentation file paths
+         */
+        fun getBothDocumentationFilePaths(context: Context): Pair<String, String> {
+            val jsonPath = getDocumentationFilePath(context)
+            val yamlPath = getYamlDocumentationFilePath(context)
+            return Pair(jsonPath, yamlPath)
         }
 
         /**
